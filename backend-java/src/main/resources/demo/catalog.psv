@@ -1,0 +1,33 @@
+# sku|name|brand|category|price|stock|active|features|scenarios|description
+EAR-001|SoundWave Air Pro 蓝牙降噪耳机|SoundWave|headphones|399|34|true|ANC,Bluetooth,USB-C|通勤,办公,旅行|入耳式无线耳机，支持主动降噪和通透模式。
+EAR-002|QuietBeat Lite 蓝牙降噪耳机|QuietBeat|headphones|299|58|true|ANC,Bluetooth,USB-C|通勤,办公|轻量入耳式耳机，支持主动降噪。
+EAR-003|SoundWave Studio Max 头戴降噪耳机|SoundWave|headphones|699|12|true|ANC,Bluetooth,USB-C|旅行,办公|头戴式无线耳机，适合长途出行和居家办公。
+EAR-004|QuietBeat Sport 无线降噪耳机|QuietBeat|headphones|349|0|true|ANC,Bluetooth,USB-C|运动,通勤|带耳挂的主动降噪耳机。
+EAR-005|SoundWave Air 旧款蓝牙耳机|SoundWave|headphones|249|18|false|ANC,Bluetooth|通勤|上一代蓝牙耳机。
+EAR-006|CloudTone Mini 蓝牙耳机|CloudTone|headphones|199|45|true|Bluetooth,USB-C|通勤,办公|小巧无线耳机，采用被动隔音结构。
+EAR-007|CloudTone Open 开放式运动耳机|CloudTone|headphones|259|26|true|Bluetooth,USB-C,Open-ear|运动,通勤|开放式耳挂设计，可感知周围环境。
+EAR-008|QuietBeat Cable 有线监听耳机|QuietBeat|headphones|159|17|true|Wired,3.5mm|游戏,办公|通过 3.5 毫米音频插头连接的有线耳机。
+KEY-001|KeyForge TKL 机械键盘|KeyForge|keyboard|329|48|true|Mechanical,USB-C,Hot-swap|游戏,办公|87 键布局，支持热插拔换轴。
+KEY-002|KeyForge 98 三模机械键盘|KeyForge|keyboard|459|22|true|Mechanical,USB-C,Bluetooth,2.4G|游戏,办公|保留数字键区，支持三种连接模式。
+KEY-003|DeskFlow Air 无线薄膜键盘|DeskFlow|keyboard|169|82|true|Bluetooth,2.4G,Silent|办公,便携|低键帽布局，适合轻量移动办公。
+KEY-004|DeskFlow Full 全尺寸有线键盘|DeskFlow|keyboard|89|80|true|USB-A,Wired|办公|全尺寸布局，适合日常录入。
+KEY-005|KeyForge Mini 机械键盘|KeyForge|keyboard|279|34|true|Mechanical,USB-C,RGB|游戏,便携|紧凑键位设计，可编程背光。
+KEY-006|TypeBloom Split 分体键盘|TypeBloom|keyboard|589|13|true|USB-C,Split,Mechanical|办公|左右分离布局，可调整操作距离。
+KEY-007|TypeBloom Dial 旋钮机械键盘|TypeBloom|keyboard|379|29|true|USB-C,Mechanical,Hot-swap|办公,游戏|带旋钮和可换轴结构。
+KEY-008|DeskFlow Pad 独立数字键盘|DeskFlow|keyboard|119|31|true|Bluetooth,USB-C|办公,便携|独立数字区，配合紧凑键盘使用。
+MOU-001|SwiftClick M1 无线鼠标|SwiftClick|mouse|139|63|true|2.4G,Silent|办公,便携|对称外形，支持静音按键。
+MOU-002|SwiftClick Pro 无线游戏鼠标|SwiftClick|mouse|289|55|true|2.4G,USB-C,Adjustable-DPI|游戏|轻量鼠标，支持灵敏度调整。
+MOU-003|DeskFlow Ergo 垂直鼠标|DeskFlow|mouse|199|39|true|Bluetooth,2.4G,Vertical|办公|垂直握持设计，支持双模连接。
+MOU-004|DeskFlow Click 有线办公鼠标|DeskFlow|mouse|59|76|true|USB-A,Wired|办公|即插即用的有线鼠标。
+MOU-005|GlideLab Mini 便携静音鼠标|GlideLab|mouse|99|47|true|Bluetooth,Silent|办公,便携|小尺寸设计，适合随身携带。
+MOU-006|GlideLab Track 轨迹球鼠标|GlideLab|mouse|369|21|true|Bluetooth,USB-C,Trackball|办公|使用拇指控制轨迹球。
+MOU-007|SwiftClick Arcade 有线游戏鼠标|SwiftClick|mouse|179|27|true|USB-A,Wired,Adjustable-DPI|游戏|支持灵敏度调整和可配置侧键。
+MOU-008|GlideLab Twin 无线三模鼠标|GlideLab|mouse|229|19|true|Bluetooth,2.4G,USB-C|办公,游戏|支持蓝牙、接收器和有线连接。
+PWR-001|VoltNest Pocket 10000mAh 充电宝|VoltNest|powerbank|129|92|true|USB-C,PD,10000mAh|通勤,便携|具备 USB-C 双向充电接口。
+PWR-002|VoltNest Max 20000mAh 充电宝|VoltNest|powerbank|249|64|true|USB-C,PD,20000mAh|旅行,办公|双接口，适用于多设备出行场景。
+PWR-003|ChargeCraft Magnetic 磁吸充电宝|ChargeCraft|powerbank|199|49|true|USB-C,Wireless,5000mAh|通勤,便携|磁吸结构兼容具备对应标准的设备。
+PWR-004|ChargeCraft Lite 5000mAh 充电宝|ChargeCraft|powerbank|79|74|true|USB-C,5000mAh|便携,通勤|小容量便携款，带电量指示灯。
+PWR-005|VoltNest Desk 65W 充电宝|VoltNest|powerbank|359|25|true|USB-C,PD,20000mAh|办公,旅行|适用于支持 USB-C PD 输入的设备。
+PWR-006|RoadCharge Trek 户外充电宝|RoadCharge|powerbank|299|20|true|USB-C,PD,20000mAh|户外,旅行|外壳带防滑纹理，适合随身出行。
+PWR-007|RoadCharge Twin 双线充电宝|RoadCharge|powerbank|189|46|true|USB-C,USB-A,10000mAh|旅行,通勤|提供多种连接接口。
+PWR-008|ChargeCraft Display 数显充电宝|ChargeCraft|powerbank|169|35|true|USB-C,PD,10000mAh|办公,通勤|屏幕显示剩余电量。

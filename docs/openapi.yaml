@@ -1,0 +1,616 @@
+openapi: 3.1.0
+info:
+  title: SmartShop AI API
+  version: 1.0.0
+  description: >-
+    Vue 通过同源 `/api` 调用业务服务。`/internal` 仅在服务网络内使用。
+    JSON 正常响应包含 data 和 traceId，错误响应包含 error.code、error.message 和 traceId。
+servers:
+  - url: http://localhost:8088
+security:
+  - bearerAuth: []
+paths:
+  /api/auth/login:
+    post:
+      summary: 使用邮箱登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password}
+      responses:
+        '200':
+          description: data 包含 token 和 user 对象
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Envelope'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/auth/me:
+    get:
+      summary: 查看当前账号
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/products:
+    get:
+      summary: 查询在售商品与实时库存
+      security: []
+      parameters:
+        - {in: query, name: sku, schema: {type: string}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: category, schema: {type: string}}
+        - {in: query, name: brand, schema: {type: string}}
+        - {in: query, name: feature, schema: {type: string}}
+        - {in: query, name: scenario, schema: {type: string}}
+        - {in: query, name: maxPrice, schema: {type: number, minimum: 0}}
+        - {in: query, name: inStock, schema: {type: boolean}}
+      responses:
+        '200':
+          description: 商品列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Envelope'}
+                  - properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/Product'}}
+        default: {$ref: '#/components/responses/Error'}
+  /api/orders:
+    get:
+      summary: 顾客查询本人订单，客服和管理员查询全部订单
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/orders/{orderId}:
+    parameters:
+      - {$ref: '#/components/parameters/OrderId'}
+    get:
+      summary: 查询订单及明细
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/orders/{orderId}/logistics:
+    parameters:
+      - {$ref: '#/components/parameters/OrderId'}
+    get:
+      summary: 查询物流事件
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/returns/eligibility:
+    post:
+      summary: 校验指定订单明细的售后资格
+      requestBody: {$ref: '#/components/requestBodies/ReturnInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/returns:
+    get:
+      summary: 查看售后申请
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: 用户从普通业务界面明确确认并提交售后申请
+      description: Agent 的写操作使用独立的内部入口和确认凭证。
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {$ref: '#/components/requestBodies/ReturnInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        '201': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/returns/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      summary: 查看售后申请及状态记录
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: 客服审核售后申请
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, note]
+              properties:
+                status: {type: string}
+                note: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/tickets:
+    get:
+      summary: 查询当前角色可见的工单
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: 顾客手动创建工单
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TicketInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/tickets/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    get:
+      summary: 查询工单与历史消息
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: 客服接管工单、修改建议或推进状态
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: {type: string}
+                takeOver: {type: boolean}
+                suggestedReply: {type: string}
+                summary: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/tickets/{id}/messages:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: 向工单添加处理消息
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: {type: string, minLength: 1}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        '201': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/ai/chat:
+    post:
+      summary: 开始或继续一轮聊天
+      parameters:
+        - {$ref: '#/components/parameters/TraceId'}
+      requestBody: {$ref: '#/components/requestBodies/Chat'}
+      responses:
+        '200': {$ref: '#/components/responses/EventStream'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/ai/approve:
+    post:
+      summary: 确认或取消指定的用户确认请求
+      parameters:
+        - {$ref: '#/components/parameters/TraceId'}
+      requestBody: {$ref: '#/components/requestBodies/Approval'}
+      responses:
+        '200': {$ref: '#/components/responses/EventStream'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/ai/sessions/{sessionId}:
+    parameters:
+      - {$ref: '#/components/parameters/SessionId'}
+    get:
+      summary: 恢复当前用户的会话视图
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/chat:
+    post:
+      summary: Java 网关向 Agent 转发会话
+      security: [{internalSecret: [], bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+        - {$ref: '#/components/parameters/TraceId'}
+      requestBody: {$ref: '#/components/requestBodies/Chat'}
+      responses:
+        '200': {$ref: '#/components/responses/EventStream'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/approve:
+    post:
+      summary: Java 网关向 Agent 转发用户确认
+      security: [{internalSecret: [], bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+        - {$ref: '#/components/parameters/TraceId'}
+      requestBody: {$ref: '#/components/requestBodies/Approval'}
+      responses:
+        '200': {$ref: '#/components/responses/EventStream'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/sessions/{sessionId}:
+    parameters:
+      - {$ref: '#/components/parameters/SessionId'}
+    get:
+      summary: Java 网关从 Agent 还原会话视图
+      security: [{internalSecret: [], bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/UserId'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/returns:
+    post:
+      summary: 受保护的售后写操作
+      security: [{internalSecret: [], bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {in: header, name: X-Approval-Proof, required: true, schema: {type: string}}
+        - {in: header, name: X-Approval-Expires, required: true, schema: {type: integer}}
+      requestBody: {$ref: '#/components/requestBodies/ReturnInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        '201': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/tickets:
+    post:
+      summary: Agent 提交用户已确认的工单
+      security: [{internalSecret: [], bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/TicketInput'}
+                - type: object
+                  required: [summary, priority, suggestedReply]
+                  properties:
+                    summary: {type: string}
+                    priority: {type: string}
+                    suggestedReply: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/returns/eligibility:
+    post:
+      summary: Agent 查询售后资格
+      security: [{internalSecret: [], bearerAuth: []}]
+      requestBody: {$ref: '#/components/requestBodies/ReturnInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/policy:
+    get:
+      summary: 查询当前退货政策
+      security: []
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/policy:
+    get:
+      summary: Agent 查询当前退货政策
+      security: [{internalSecret: [], bearerAuth: []}]
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/products:
+    get:
+      summary: Agent 查询实时商品，筛选参数与 GET /api/products 相同
+      security: [{internalSecret: [], bearerAuth: []}]
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/orders:
+    get:
+      summary: Agent 查询当前用户的订单
+      security: [{internalSecret: [], bearerAuth: []}]
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/orders/{orderId}:
+    parameters:
+      - {$ref: '#/components/parameters/OrderId'}
+    get:
+      summary: Agent 查询单笔订单与明细
+      security: [{internalSecret: [], bearerAuth: []}]
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /internal/orders/{orderId}/logistics:
+    parameters:
+      - {$ref: '#/components/parameters/OrderId'}
+    get:
+      summary: Agent 查询物流状态和轨迹
+      security: [{internalSecret: [], bearerAuth: []}]
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/products:
+    get:
+      summary: 管理员查询所有商品
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: 管理员创建商品及首个 SKU
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product, sku]
+              properties:
+                product: {$ref: '#/components/schemas/ProductInput'}
+                sku: {$ref: '#/components/schemas/SkuInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/products/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      summary: 管理员维护商品主数据
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProductInput'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/products/{id}/skus:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    post:
+      summary: 管理员添加 SKU
+      requestBody: {$ref: '#/components/requestBodies/Sku'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/skus/{code}:
+    parameters:
+      - {in: path, name: code, required: true, schema: {type: string}}
+    put:
+      summary: 管理员维护价格、库存和上架状态
+      requestBody: {$ref: '#/components/requestBodies/Sku'}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/orders/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      summary: 管理员更新订单状态
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {enum: [PAID, SHIPPED, DELIVERED, CANCELLED]}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/orders/{id}/logistics:
+    parameters:
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      summary: 管理员记录物流状态和事件
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trackingNumber, carrier, status, description]
+              properties:
+                trackingNumber: {type: string}
+                carrier: {type: string}
+                status: {enum: [IN_TRANSIT, DELAYED, EXCEPTION, DELIVERED]}
+                description: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/policy:
+    get:
+      summary: 管理员查询退货政策
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      summary: 管理员更新退货政策
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [windowDays, description]
+              properties:
+                windowDays: {type: integer, minimum: 1, maximum: 365}
+                description: {type: string, minLength: 1, maxLength: 1500}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/admin/staff:
+    get:
+      summary: 管理员查看客服账号
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: 管理员创建客服账号
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, name, password]
+              properties:
+                email: {type: string, format: email}
+                name: {type: string}
+                password: {type: string, format: password, minLength: 12}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: 管理员调整客服账号可用状态
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, active]
+              properties:
+                id: {type: integer, minimum: 1}
+                active: {type: boolean}
+      responses:
+        '200': {$ref: '#/components/responses/Data'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+    internalSecret: {type: apiKey, in: header, name: X-Internal-Secret}
+  parameters:
+    TraceId: {in: header, name: X-Trace-Id, schema: {type: string}}
+    UserId: {in: header, name: X-User-Id, required: true, schema: {type: string}}
+    OrderId: {in: path, name: orderId, required: true, schema: {type: string}}
+    SessionId: {in: path, name: sessionId, required: true, schema: {type: string}}
+    Id: {in: path, name: id, required: true, schema: {type: string}}
+    IdempotencyKey: {in: header, name: Idempotency-Key, required: true, schema: {type: string}}
+  requestBodies:
+    Sku:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/SkuInput'}
+    Chat:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [sessionId, message]
+            properties:
+              sessionId: {type: string}
+              requestId: {type: string}
+              message: {type: string, minLength: 1, maxLength: 4000}
+    Approval:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [sessionId, approvalId, approved]
+            properties:
+              sessionId: {type: string}
+              approvalId: {type: string}
+              approved: {type: boolean}
+    ReturnInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [orderId, orderItemId, reason]
+            properties:
+              orderId: {type: string}
+              orderItemId: {type: string}
+              reason: {type: string}
+              confirmed: {type: boolean}
+  responses:
+    Data:
+      description: 业务响应
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
+    Error:
+      description: 鉴权、输入或业务错误
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
+    EventStream:
+      description: SSE 支持 token、tool_start、tool_end、approval_required、error 和 done。
+      content:
+        text/event-stream:
+          schema: {type: string}
+          example: |
+            event: token
+            data: {"text":"已查询实时库存"}
+
+            event: done
+            data: {"runId":"run-id","traceId":"trace-id","sessionId":"session-id","message":"已查询实时库存","recommendations":[],"citations":[],"pending":null,"aftersale":null,"ticket":null}
+  schemas:
+    TicketInput:
+      type: object
+      required: [category, subject, description]
+      properties:
+        orderId: {type: [string, 'null']}
+        category: {enum: [QUALITY, LOGISTICS, AFTERSALE, COMPLAINT, OTHER]}
+        subject: {type: string}
+        description: {type: string}
+    ProductInput:
+      type: object
+      required: [name, brand, category, description, features, scenarios]
+      properties:
+        name: {type: string}
+        brand: {type: string}
+        category: {type: string}
+        description: {type: string}
+        features: {type: array, items: {type: string}}
+        scenarios: {type: array, items: {type: string}}
+        active: {type: boolean}
+    SkuInput:
+      type: object
+      required: [sku, price, stock]
+      properties:
+        sku: {type: string, pattern: '^[A-Za-z0-9._-]{1,60}$'}
+        price: {type: number, minimum: 0}
+        stock: {type: integer, minimum: 0}
+        active: {type: boolean}
+    Envelope:
+      type: object
+      required: [traceId]
+      properties:
+        data: {}
+        traceId: {type: string}
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+    Product:
+      type: object
+      required: [id, sku, name, brand, category, description, features, scenarios, price, stock, active]
+      properties:
+        id: {type: [string, integer]}
+        sku: {type: string}
+        name: {type: string}
+        brand: {type: string}
+        category: {type: string}
+        description: {type: string}
+        features: {type: array, items: {type: string}}
+        scenarios: {type: array, items: {type: string}}
+        price: {type: number}
+        stock: {type: integer}
+        active: {type: boolean}
+        productActive: {type: boolean}
+        skuActive: {type: boolean}

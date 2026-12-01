@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: smartshop-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:smartshop;MODE=MySQL;DB_CLOSE_DELAY=-1}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      maximum-pool-size: 12
+      connection-timeout: 3000
+  mvc:
+    async:
+      request-timeout: 65000
+  data:
+    redis:
+      connect-timeout: 500ms
+      timeout: 500ms
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  servlet.encoding:
+    charset: UTF-8
+    force: true
+management:
+  endpoints.web.exposure.include: health,info
+  health.redis.enabled: ${SMARTSHOP_REDIS_ENABLED:false}
+  endpoint.health:
+    probes.enabled: true
+    group.readiness.include: readinessState,db
+smartshop:
+  jwt-secret: ${SMARTSHOP_JWT_SECRET:}
+  internal-secret: ${SMARTSHOP_INTERNAL_SECRET:}
+  agent-url: ${SMARTSHOP_AGENT_URL:http://127.0.0.1:8000}
+  demo-enabled: ${SMARTSHOP_DEMO_ENABLED:false}
+  demo-password: ${SMARTSHOP_DEMO_PASSWORD:}
+  redis-enabled: ${SMARTSHOP_REDIS_ENABLED:false}
+  admin-email: ${SMARTSHOP_ADMIN_EMAIL:}
+  admin-password: ${SMARTSHOP_ADMIN_PASSWORD:}
+springdoc:
+  paths-to-match: /api/**

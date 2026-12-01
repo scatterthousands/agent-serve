@@ -1,0 +1,3 @@
+management:
+  endpoint.health.group.readiness.include: readinessState,db,redis
+  health.redis.enabled: true

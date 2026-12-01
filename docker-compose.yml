@@ -1,0 +1,127 @@
+name: smartshop-ai
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-smartshop}
+      MYSQL_USER: ${MYSQL_USER:-smartshop}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run python scripts/init_env.py}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run python scripts/init_env.py}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 20s
+    networks: [business]
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smartshop_agent}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Generate POSTGRES_ADMIN_PASSWORD in .env}
+      SMARTSHOP_POSTGRES_USER: ${POSTGRES_USER:-smartshop_agent}
+      SMARTSHOP_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/init_env.py}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/postgres/001-vector.sql:/docker-entrypoint-initdb.d/001-vector.sql:ro
+      - ./database/postgres/002-agent-role.sh:/docker-entrypoint-initdb.d/002-agent-role.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [memory]
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [business]
+
+  backend:
+    build: ./backend-java
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-smartshop}?allowPublicKeyRetrieval=true&useSSL=false&connectionTimeZone=UTC"
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-smartshop}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Run python scripts/init_env.py}
+      SPRING_DATA_REDIS_HOST: redis
+      SMARTSHOP_REDIS_ENABLED: 'true'
+      SMARTSHOP_AGENT_URL: http://agent:8000
+      SMARTSHOP_INTERNAL_SECRET: ${SMARTSHOP_INTERNAL_SECRET:?Run python scripts/init_env.py}
+      SMARTSHOP_JWT_SECRET: ${SMARTSHOP_JWT_SECRET:?Run python scripts/init_env.py}
+      SMARTSHOP_DEMO_ENABLED: ${SMARTSHOP_DEMO_ENABLED:-true}
+      SMARTSHOP_DEMO_PASSWORD: ${SMARTSHOP_DEMO_PASSWORD:-}
+      SMARTSHOP_ADMIN_EMAIL: ${SMARTSHOP_ADMIN_EMAIL:-}
+      SMARTSHOP_ADMIN_PASSWORD: ${SMARTSHOP_ADMIN_PASSWORD:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, 'http://localhost:8080/actuator/health/readiness']
+      interval: 5s
+      timeout: 4s
+      retries: 25
+      start_period: 15s
+    networks: [edge, services, business]
+
+  agent:
+    build: ./agent-python
+    environment:
+      JAVA_BASE_URL: http://backend:8080
+      AGENT_DATABASE_URL: "postgresql://${POSTGRES_USER:-smartshop_agent}:${POSTGRES_PASSWORD:?Run python scripts/init_env.py}@postgres:5432/${POSTGRES_DB:-smartshop_agent}"
+      SMARTSHOP_INTERNAL_SECRET: ${SMARTSHOP_INTERNAL_SECRET:?Run python scripts/init_env.py}
+      AGENT_MODEL_MODE: ${AGENT_MODEL_MODE:-fake}
+      AGENT_MODEL_NAME: ${AGENT_MODEL_NAME:-gpt-4o-mini}
+      AGENT_MODEL_BASE_URL: ${AGENT_MODEL_BASE_URL:-https://api.openai.com/v1}
+      AGENT_MODEL_API_KEY: ${AGENT_MODEL_API_KEY:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_HEADERS: ${OTEL_EXPORTER_OTLP_TRACES_HEADERS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 25
+      start_period: 10s
+    networks: [services, memory]
+
+  frontend:
+    build: ./frontend-vue
+    ports:
+      - '127.0.0.1:${SMARTSHOP_WEB_PORT:-8088}:80'
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1/']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [edge]
+
+networks:
+  edge:
+  services:
+  business:
+    internal: true
+  memory:
+    internal: true
+
+volumes:
+  mysql-data:
+  postgres-data:

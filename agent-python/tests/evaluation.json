@@ -1,0 +1,12 @@
+[
+  {"message": "看看我的订单", "intents": ["orders"], "tools": ["orders"]},
+  {"message": "ORD-1001 现在的物流状态", "intents": ["logistics"], "tools": ["logistics"]},
+  {"message": "500 元以内推荐支持主动降噪的耳机", "intents": ["recommend"], "tools": ["products"], "recommendation": {"skus": ["EAR-001"], "budget": 500, "features": ["ANC"]}},
+  {"message": "推荐 300 元以内的蓝牙耳机", "intents": ["recommend"], "tools": ["products"], "recommendation": {"skus": [], "budget": 300, "features": ["Bluetooth"]}},
+  {"message": "EAR-001 的价格和库存", "intents": ["price"], "tools": ["products"]},
+  {"message": "蓝牙耳机怎么配对", "intents": ["rag"], "tools": ["knowledge"], "grounding": {"source": "headphones.md", "phrase": "手机蓝牙列表"}},
+  {"message": "无线鼠标光标卡顿怎么处理", "intents": ["rag"], "tools": ["knowledge"], "grounding": {"source": "accessories.md", "phrase": "清洁传感器"}},
+  {"message": "我要退货 ORD-1001", "intents": ["return"], "tools": ["order", "policy", "return_eligibility"], "return": {"orderId": "ORD-1001", "orderItemId": "ITEM-1001-1", "status": "REQUESTED"}},
+  {"message": "我想投诉 ORD-1001，请转人工", "intents": ["ticket"], "tools": ["order"], "ticket": {"category": "COMPLAINT", "priority": "NORMAL", "phrase": "投诉", "suggestion": "核实问题"}},
+  {"message": "投诉 ORD-1001 的物流包裹丢失，请转人工", "intents": ["logistics", "ticket"], "tools": ["logistics", "order"], "ticket": {"category": "LOGISTICS", "priority": "HIGH", "phrase": "包裹丢失", "suggestion": "运输节点"}}
+]
