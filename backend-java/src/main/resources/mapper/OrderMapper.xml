@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.smartshop.mapper.OrderMapper">
+    <!-- 服务层根据用户角色决定是否传入顾客编号。保留稳定排序和查询上限。 -->
+    <select id="findHeaders" resultType="com.smartshop.service.OrderService$Header">
+        SELECT id, customer_id, status, created_at, delivered_at
+        FROM shop_order
+        <where>
+            <if test="customerId != null">
+                customer_id = #{customerId}
+            </if>
+        </where>
+        ORDER BY created_at DESC, id
+        LIMIT 100
+    </select>
+</mapper>

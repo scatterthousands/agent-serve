@@ -15,6 +15,13 @@ spring:
     redis:
       connect-timeout: 500ms
       timeout: 500ms
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+    # 同一事务内的锁定查询需要执行 SQL，不能直接复用之前的查询结果。
+    local-cache-scope: statement
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful

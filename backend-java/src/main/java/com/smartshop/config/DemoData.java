@@ -1,107 +1,125 @@
 package com.smartshop.config;
 
+import com.smartshop.common.JsonData;
+import com.smartshop.mapper.AuthMapper;
+import com.smartshop.mapper.CatalogMapper;
+import com.smartshop.mapper.CatalogMapper.ProductData;
+import com.smartshop.mapper.DemoDataMapper;
+import com.smartshop.mapper.OrderMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.smartshop.common.JsonData;
-
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import static java.time.temporal.ChronoUnit.DAYS;
+import static java.time.temporal.ChronoUnit.HOURS;
+
+/** 开启演示模式时，按外键依赖顺序初始化账号、目录和订单。 */
 @Component
 @Order(0)
-@ConditionalOnProperty(name="smartshop.demo-enabled", havingValue="true")
+@ConditionalOnProperty(name = "smartshop.demo-enabled", havingValue = "true")
 public class DemoData implements ApplicationRunner {
-    private final JdbcClient db;
-    private final PasswordEncoder passwords;
-    private final String password;
-    private final JsonData json;
-    private final Clock clock;
+    @Autowired
+    private AuthMapper authMapper;
 
-    public DemoData(JdbcClient db, PasswordEncoder passwords, @Value("${smartshop.demo-password}") String password,
-                    JsonData json, Clock clock) {
-        this.db = db;
-        this.passwords = passwords;
-        this.password = password;
-        this.json = json;
-        this.clock = clock;
-    }
+    @Autowired
+    private CatalogMapper catalogMapper;
+
+    @Autowired
+    private DemoDataMapper demoDataMapper;
+
+    @Autowired
+    private OrderMapper orderMapper;
+
+    @Autowired
+    private PasswordEncoder passwords;
+
+    @Value("${smartshop.demo-password}")
+    private String password;
+
+    @Autowired
+    private JsonData json;
+
+    @Autowired
+    private Clock clock;
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void run(ApplicationArguments args) throws Exception {
         if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException("SMARTSHOP_DEMO_PASSWORD requires at least 12 characters and at most 72 bytes");
         }
-        if (db.sql("SELECT id FROM shop_user WHERE email='customer@smartshop.test'").query(Long.class).optional().isPresent()) return;
+        // 演示账号和关联数据在同一事务落库，已有账号时跳过初始化以保留历史数据。
+        if (authMapper.findByEmail("customer@smartshop.test").isPresent()) {
+            return;
+        }
         String hash = passwords.encode(password);
         user(1, "customer", "顾客小陈", "CUSTOMER", hash);
         user(2, "other", "顾客小周", "CUSTOMER", hash);
         user(3, "support", "客服小林", "SUPPORT", hash);
         user(4, "admin", "商城管理员", "ADMIN", hash);
-        new ClassPathResource("demo/catalog.psv").getContentAsString(StandardCharsets.UTF_8).lines()
-                .filter(line -> !line.startsWith("#") && !line.isBlank()).forEach(this::catalog);
+        new ClassPathResource("demo/catalog.psv")
+                .getContentAsString(StandardCharsets.UTF_8)
+                .lines()
+                .filter(line -> !line.startsWith("#") && !line.isBlank())
+                .forEach(this::catalog);
+
+        // 以当前时间生成签收和物流事件，确保演示订单覆盖期限内及期限外的场景。
         Instant now = clock.instant();
-        order("1001", 1, "EAR-001", "DELIVERED", "DELIVERED", now.minus(5, ChronoUnit.DAYS), now.minus(2, ChronoUnit.DAYS));
-        order("1002", 1, "KEY-001", "SHIPPED", "DELAYED", now.minus(4, ChronoUnit.DAYS), null);
-        order("1003", 1, "MOU-001", "SHIPPED", "EXCEPTION", now.minus(7, ChronoUnit.DAYS), null);
-        order("1004", 1, "PWR-001", "DELIVERED", "DELIVERED", now.minus(27, ChronoUnit.DAYS), now.minus(24, ChronoUnit.DAYS));
-        order("1005", 1, "KEY-004", "PAID", null, now.minus(1, ChronoUnit.DAYS), null);
-        order("2001", 2, "EAR-002", "DELIVERED", "DELIVERED", now.minus(8, ChronoUnit.DAYS), now.minus(3, ChronoUnit.DAYS));
+        order("1001", 1, "EAR-001", "DELIVERED", "DELIVERED", now.minus(5, DAYS), now.minus(2, DAYS));
+        order("1002", 1, "KEY-001", "SHIPPED", "DELAYED", now.minus(4, DAYS), null);
+        order("1003", 1, "MOU-001", "SHIPPED", "EXCEPTION", now.minus(7, DAYS), null);
+        order("1004", 1, "PWR-001", "DELIVERED", "DELIVERED", now.minus(27, DAYS), now.minus(24, DAYS));
+        order("1005", 1, "KEY-004", "PAID", null, now.minus(1, DAYS), null);
+        order("2001", 2, "EAR-002", "DELIVERED", "DELIVERED", now.minus(8, DAYS), now.minus(3, DAYS));
     }
 
     private void user(long id, String alias, String name, String role, String hash) {
-        db.sql("INSERT INTO shop_user(id,email,display_name,role,password_hash) VALUES(?,?,?,?,?)")
-                .params(id, alias + "@smartshop.test", name, role, hash).update();
+        authMapper.insertSeedUser(id, alias + "@smartshop.test", name, role, hash);
     }
 
     private void catalog(String line) {
-        String[] f = line.split("\\|", -1);
-        String sku = f[0];
+        // 列顺序见 catalog.psv 首行，features 与 scenarios 在数据库中保存为 JSON 数组。
+        String[] fields = line.split("\\|", -1);
+        String sku = fields[0];
         String productId = "SPU-" + sku;
-        db.sql("INSERT INTO product(id,name,brand,category,description,features_json,scenarios_json,active) VALUES(?,?,?,?,?,?,?,?)")
-                .params(productId, f[1], f[2], f[3], f[9], json.encode(List.of(f[7].split(","))),
-                        json.encode(List.of(f[8].split(","))), Boolean.parseBoolean(f[6])).update();
-        db.sql("INSERT INTO sku(code,product_id,price) VALUES(?,?,?)").params(sku, productId, new BigDecimal(f[4])).update();
-        db.sql("INSERT INTO inventory(sku_code,stock) VALUES(?,?)").params(sku, Integer.parseInt(f[5])).update();
+        String features = json.encode(List.of(fields[7].split(",")));
+        String scenarios = json.encode(List.of(fields[8].split(",")));
+        catalogMapper.insertProduct(new ProductData(productId, fields[1], fields[2], fields[3], fields[9],
+                features, scenarios, Boolean.parseBoolean(fields[6])));
+        catalogMapper.insertSku(sku, productId, new BigDecimal(fields[4]), true);
+        catalogMapper.insertInventory(sku, Integer.parseInt(fields[5]));
     }
 
-    private void order(String number, long customer, String sku, String status, String shipment, Instant created, Instant delivered) {
+    private void order(String number, long customer, String sku, String status, String shipment,
+                       Instant created, Instant delivered) {
         String id = "ORD-" + number;
-        db.sql("INSERT INTO shop_order(id,customer_id,status,created_at,delivered_at) VALUES(:id,:user,:status,:created,:delivered)")
-                .param("id", id).param("user", customer).param("status", status).param("created", Timestamp.from(created))
-                .param("delivered", delivered == null ? null : Timestamp.from(delivered), Types.TIMESTAMP).update();
-        db.sql("""
-                INSERT INTO order_item(id,order_id,sku_code,item_name,price,quantity)
-                SELECT ?,?,s.code,p.name,s.price,1 FROM sku s JOIN product p ON p.id=s.product_id WHERE s.code=?
-                """).params("ITEM-" + number + "-1", id, sku).update();
-        if (shipment == null) return;
-        db.sql("INSERT INTO shipment(order_id,tracking_number,carrier,status) VALUES(?,?,?,?)")
-                .params(id, "DEMO-" + number, "SmartShop 模拟物流", shipment).update();
-        event(id, created.plus(2, ChronoUnit.HOURS), "包裹已出库，物流已揽收");
-        event(id, delivered != null ? delivered : created.plus(1, ChronoUnit.DAYS), switch (shipment) {
+        demoDataMapper.insertOrder(id, customer, status, created, delivered);
+        demoDataMapper.insertOrderItemSnapshot("ITEM-" + number + "-1", id, sku);
+        if (shipment == null) {
+            return;
+        }
+
+        orderMapper.insertShipment(id, "DEMO-" + number, "SmartShop 模拟物流", shipment);
+        orderMapper.insertShipmentEvent(id, created.plus(2, HOURS), "包裹已出库，物流已揽收");
+        Instant lastEventAt = delivered == null ? created.plus(1, DAYS) : delivered;
+        String lastEvent = switch (shipment) {
             case "DELIVERED" -> "顾客已签收";
             case "DELAYED" -> "转运延迟，正在重新安排配送";
             default -> "配送地址异常，请联系人工客服核对";
-        });
-    }
-
-    private void event(String id, Instant when, String description) {
-        db.sql("INSERT INTO shipment_event(order_id,happened_at,description) VALUES(?,?,?)")
-                .params(id, Timestamp.from(when), description).update();
+        };
+        orderMapper.insertShipmentEvent(id, lastEventAt, lastEvent);
     }
 }

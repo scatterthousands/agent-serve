@@ -19,7 +19,19 @@ flowchart LR
 | Python | LangGraph 流程、工具策略、模型适配、检索切片、执行上下文、待确认状态和运行追踪 |
 | Vue | 商品浏览、订单与物流、AI 会话、售后确认和工单操作 |
 
-Java 使用 Spring JDBC 与 Flyway。显式 SQL 支持业务事务中的明细锁定、幂等检查和状态写入。MySQL 存储权威业务状态。H2 的 MySQL 兼容模式用于本地快速测试。PostgreSQL 存储 Agent 的执行记录和检索向量，SQLite 可用于本地验证工作流。两类服务的数据库与凭证在 Compose 内隔离。
+Java 使用 MyBatis 与 Flyway。MySQL 存储权威业务状态，H2 的 MySQL 兼容模式用于本地快速测试。PostgreSQL 存储 Agent 的执行记录和检索向量，SQLite 可用于本地验证工作流。两类服务的数据库与凭证在 Compose 内隔离。
+
+### Java 后端分层
+
+| 目录 | 职责 |
+| --- | --- |
+| `controller` | 声明路由、校验请求和封装 HTTP 或 SSE 响应 |
+| `service`、`service/impl` | 定义业务接口，在实现类中校验权限、管理事务、执行状态流转和幂等处理 |
+| `mapper`、`src/main/resources/mapper` | 执行数据库查询与更新。单表 CRUD 写在 Mapper 注解中，联表、动态筛选和按业务范围锁定的查询写入对应 XML |
+
+例如，顾客查询商品时，`BusinessController` 调用 `CatalogService`，`CatalogServiceImpl` 规范化筛选条件并调用 `CatalogMapper`。商品、SKU 和库存的联表及动态条件由 `CatalogMapper.xml` 执行。售后写入的事务由 `ReturnServiceImpl` 管理，退货记录、状态历史和幂等记录在同一事务中提交。
+
+Spring Security 负责 JWT 验签、过期检查和路由权限。受保护的 Controller 或方法使用 `@RequireActiveAccount`，由 AOP 切面在执行业务前查询数据库，确认账号仍然启用、角色与令牌一致。切面把用户存入请求作用域的 `RequestAccount`，订单、售后和工单接口可直接取得它进行归属校验。Agent 回调先检查服务凭证，再复核账号，退货确认签名由退货入口在写入前验证。Agent 网关在启动 SSE 之前取得用户，同时保留原始 JWT 供转发。
 
 ## 业务边界
 

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.smartshop.mapper.CatalogMapper">
+    <!-- 顾客目录和管理目录共用联表结构。仅管理端可以看到下架 SKU。 -->
+    <select id="search" resultType="com.smartshop.mapper.CatalogMapper$ProductRow">
+        SELECT p.id, s.code AS sku, p.name, p.brand, p.category, p.description,
+               p.features_json, p.scenarios_json, s.price, i.stock,
+               CASE WHEN p.active AND s.active THEN TRUE ELSE FALSE END AS active,
+               p.active AS product_active, s.active AS sku_active
+        FROM product p
+        INNER JOIN sku s ON p.id = s.product_id
+        INNER JOIN inventory i ON s.code = i.sku_code
+        <where>
+            <if test="!includeInactive">
+                AND p.active = TRUE AND s.active = TRUE
+            </if>
+            <if test="category != null">
+                AND LOWER(p.category) = #{category}
+            </if>
+            <if test="sku != null">
+                AND LOWER(s.code) = #{sku}
+            </if>
+            <if test="brand != null">
+                AND LOWER(p.brand) = #{brand}
+            </if>
+            <if test="q != null">
+                AND (
+                    LOCATE(#{q}, LOWER(p.name)) &gt; 0
+                    OR LOCATE(#{q}, LOWER(s.code)) &gt; 0
+                    OR LOCATE(#{q}, LOWER(p.brand)) &gt; 0
+                )
+            </if>
+            <if test="scenario != null">
+                AND LOCATE(#{scenario}, LOWER(p.scenarios_json)) &gt; 0
+            </if>
+            <if test="feature != null">
+                AND LOCATE(#{feature}, LOWER(p.features_json)) &gt; 0
+            </if>
+            <if test="maxPrice != null">
+                AND s.price &lt;= #{maxPrice}
+            </if>
+            <if test="inStock">
+                AND i.stock &gt; 0
+            </if>
+        </where>
+        ORDER BY s.price, s.code
+        LIMIT 100
+    </select>
+</mapper>

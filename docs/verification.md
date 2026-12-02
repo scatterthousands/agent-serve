@@ -28,6 +28,26 @@
 
 评估使用 10 条对话样例和模拟 Java 回调，计时包含本机 Agent 请求及模拟工具响应。样本和延迟用于回归验证。
 
+## Java 分层重构复验（2026-12-03）
+
+| 验证 | 结果 |
+| --- | --- |
+| `mvn -f backend-java/pom.xml clean test` | JDK 21 上 7 项通过。Flyway 与 H2 启动后验证商品筛选、权限、物流写入、售后确认及幂等、工单回复 |
+| `python -m pytest -m 'not live_model and not postgres'` | 19 项通过，真实模型和独立 PostgreSQL 专项各 1 项未选中。下方端到端测试使用 Compose 内的 PostgreSQL |
+| `npm run build` | Vue 类型检查和生产构建通过 |
+| 隔离的 Docker Compose 项目 | 六个服务健康检查通过。使用独立 MySQL 和 PostgreSQL 数据卷及模拟模型 |
+| `python tests/e2e.py` | 通过 Nginx 的同源入口运行，3 组通过，覆盖商品和物流查询、SSE 确认、退货幂等及工单接管 |
+| MySQL 管理接口补充验证 | 通过。创建商品与 SKU、按特性和库存筛选、修改库存并下架。创建客服、登录、列出客服并停用账号 |
+
+## AOP 账号复核（2026-12-03）
+
+| 验证 | 结果 |
+| --- | --- |
+| `mvn -f backend-java/pom.xml test` | JDK 21 上 8 项通过。新增测试使用实际签发的 JWT，覆盖账号停用、角色变化、内部凭证优先校验和公开商品访问 |
+| `python -m pytest -m 'not live_model and not postgres'` | 19 项通过，真实模型与独立 PostgreSQL 专项各 1 项未选中 |
+| `npm run build` | Vue 类型检查和生产构建通过 |
+| 隔离 Docker Compose 与 `python tests/e2e.py` | 六个服务健康检查通过。确认 Agent 使用模拟模型后，3 组端到端测试通过，涵盖身份传递、订单归属、SSE 退货确认和工单接管 |
+
 ## 可选或待验证项
 
 - 容器烟雾测试覆盖启动就绪及普通 HTTP，容器内的 SSE 流程使用 CI 或专用演示数据库运行 `python tests/e2e.py` 和 README 中的 Playwright 命令复验。

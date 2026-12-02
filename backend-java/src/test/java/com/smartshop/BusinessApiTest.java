@@ -2,13 +2,14 @@ package com.smartshop;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.smartshop.ai.ChatSessions;
+import com.smartshop.service.ChatSessionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,7 +47,8 @@ class BusinessApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired Clock clock;
-    @Autowired ChatSessions sessions;
+    @Autowired ChatSessionService sessions;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void readinessCatalogAndAdminBoundaries() throws Exception {
@@ -75,6 +77,28 @@ class BusinessApiTest {
                 .andExpect(jsonPath("$.data.status").value("DELIVERED"));
         mvc.perform(internal(get("/internal/orders/ORD-2001"), customer).header("X-User-Id", "2"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void previouslyIssuedTokensUseCurrentAccountState() throws Exception {
+        String admin = login("admin");
+        String customer = login("customer");
+
+        // 登录后修改数据，模拟客户端仍持有签名和有效期都合法的旧令牌。
+        jdbc.update("UPDATE shop_user SET role = 'SUPPORT' WHERE email = ?", "admin@smartshop.test");
+        jdbc.update("UPDATE shop_user SET active = FALSE WHERE email = ?", "customer@smartshop.test");
+
+        mvc.perform(auth(get("/api/admin/products"), admin))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("ROLE_CHANGED"));
+        mvc.perform(auth(get("/api/orders"), customer))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("ACCOUNT_DISABLED"));
+        mvc.perform(auth(get("/internal/orders"), customer))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("INVALID_SERVICE_CREDENTIALS"));
+        mvc.perform(auth(get("/internal/orders"), customer).header("X-Internal-Secret", "wrong-secret"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("INVALID_SERVICE_CREDENTIALS"));
+        mvc.perform(internal(get("/internal/orders"), customer))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("ACCOUNT_DISABLED"));
+        mvc.perform(get("/api/products")).andExpect(status().isOk());
     }
 
     @Test
@@ -121,6 +145,11 @@ class BusinessApiTest {
         String support = login("support");
         String reason = "左边没有声音";
         String draft = json.writeValueAsString(Map.of("orderId", "ORD-1001", "orderItemId", "ITEM-1001-1", "reason", reason));
+        String unconfirmed = json.writeValueAsString(Map.of("orderId", "ORD-1001", "orderItemId", "ITEM-1001-1",
+                "reason", reason, "confirmed", false));
+        mvc.perform(auth(post("/api/returns"), customer).header("Idempotency-Key", "manual-unconfirmed")
+                        .contentType(MediaType.APPLICATION_JSON).content(unconfirmed))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("APPROVAL_REQUIRED"));
         var eligibility = internal(post("/internal/returns/eligibility"), customer).contentType(MediaType.APPLICATION_JSON).content(draft);
         mvc.perform(eligibility).andExpect(status().isOk()).andExpect(jsonPath("$.data.eligible").value(true));
         String expires = Long.toString(clock.instant().getEpochSecond() + 90);

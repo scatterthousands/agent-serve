@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.smartshop.mapper.DemoDataMapper">
+    <!-- 订单明细留存下单时的名称和价格，商城改价后历史订单不受影响。 -->
+    <insert id="insertOrderItemSnapshot">
+        INSERT INTO order_item(id, order_id, sku_code, item_name, price, quantity)
+        SELECT #{itemId}, #{orderId}, s.code, p.name, s.price, 1
+        FROM sku s
+        JOIN product p ON p.id = s.product_id
+        WHERE s.code = #{sku}
+    </insert>
+</mapper>

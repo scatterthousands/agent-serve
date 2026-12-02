@@ -1,5 +1,6 @@
 package com.smartshop.common;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -10,6 +11,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** 按分钟限制登录和客服请求，Compose 部署时用 Redis 共享计数。 */
 @Component
 public class RateLimits {
     private static final DefaultRedisScript<Long> INCREMENT = new DefaultRedisScript<>("""
@@ -17,17 +19,17 @@ public class RateLimits {
             if total == 1 then redis.call('EXPIRE', KEYS[1], 120) end
             return total
             """, Long.class);
-    private final StringRedisTemplate redis;
-    private final boolean enabled;
-    private final Clock clock;
+    @Autowired
+    private StringRedisTemplate redis;
+
+    @Value("${smartshop.redis-enabled}")
+    private boolean enabled;
+
+    @Autowired
+    private Clock clock;
+
     private final ConcurrentHashMap<String, Integer> local = new ConcurrentHashMap<>();
     private long activeMinute;
-
-    public RateLimits(StringRedisTemplate redis, @Value("${smartshop.redis-enabled}") boolean enabled, Clock clock) {
-        this.redis = redis;
-        this.enabled = enabled;
-        this.clock = clock;
-    }
 
     public void check(String namespace, String identity, int limit) {
         long minute = clock.instant().getEpochSecond() / 60;
@@ -40,6 +42,7 @@ public class RateLimits {
     }
 
     private synchronized int localCount(String key, long minute) {
+        // 本地模式只保留当前分钟的计数，并限制计数表大小。
         if (minute != activeMinute) {
             local.clear();
             activeMinute = minute;

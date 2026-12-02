@@ -3,15 +3,16 @@ package com.smartshop.common;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/** 统一商品特征列表、幂等请求指纹和网关事件所用的 JSON 序列化。 */
 @Component
 public class JsonData {
-    private final ObjectMapper mapper;
-
-    public JsonData(ObjectMapper mapper) { this.mapper = mapper; }
+    @Autowired
+    private ObjectMapper mapper;
 
     public String encode(Object value) {
         try {
