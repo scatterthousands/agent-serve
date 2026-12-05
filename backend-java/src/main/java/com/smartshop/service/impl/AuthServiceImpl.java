@@ -38,6 +38,7 @@ public class AuthServiceImpl implements AuthService {
     @Autowired
     private Clock clock;
 
+    //2026/12/5/15:17看到此处
     @Override
     public Token login(Login input) {
         String email = input.email().toLowerCase(Locale.ROOT);

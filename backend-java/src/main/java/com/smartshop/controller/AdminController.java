@@ -73,17 +73,20 @@ public class AdminController {
         return ApiResponse.ok(orders.changeStatus(requestAccount.user(), id, input));
     }
 
+    //更新配送订单信息
     @PutMapping("/orders/{id}/logistics")
     public ApiResponse<OrderService.Logistics> updateShipment(@PathVariable String id,
                                                                @Valid @RequestBody OrderService.ShipmentInput input) {
         return ApiResponse.ok(orders.writeShipment(requestAccount.user(), id, input));
     }
 
+    //从数据库读取当前政策，返回退货期限 windowDays 和政策说明 description
     @GetMapping("/policy")
     public ApiResponse<ReturnService.Policy> policy() {
         return ApiResponse.ok(returns.policy());
     }
 
+    //接收管理员提交的新政策
     @PutMapping("/policy")
     public ApiResponse<ReturnService.Policy> updatePolicy(@Valid @RequestBody ReturnService.Policy input) {
         return ApiResponse.ok(returns.changePolicy(input));

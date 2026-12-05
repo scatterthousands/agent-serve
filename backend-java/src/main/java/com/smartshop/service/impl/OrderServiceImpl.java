@@ -61,7 +61,8 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Logistics logistics(User user, String orderId) {
-        header(user, orderId, false);
+        //校验订单是否存在，以及当前用户有没有权限查看它
+        header(user, orderId, false); //校验订单是否存在
         ShipmentRow shipment = orderMapper.findShipment(orderId);
         if (shipment == null) {
             throw BusinessException.missing("物流单");
@@ -118,8 +119,10 @@ public class OrderServiceImpl implements OrderService {
         }
 
         if (orderMapper.hasShipment(orderId)) {
+            //已有配送订单信息则更新
             orderMapper.updateShipment(orderId, input.trackingNumber(), input.carrier(), input.status());
         } else {
+            //没有订单信息则插入新订单信息
             orderMapper.insertShipment(orderId, input.trackingNumber(), input.carrier(), input.status());
         }
         orderMapper.insertShipmentEvent(orderId, changedAt, input.description());
